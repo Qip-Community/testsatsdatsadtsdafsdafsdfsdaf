@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Для тебя 💖</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 40%, #2a0033 0%, #0a0010 55%, #000 100%);
+        font-family: 'Segoe UI', 'Arial', sans-serif;
+        cursor: none;
+    }
+
+    canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+    }
+
+    /* ===== ТЕКСТ ===== */
+    .stage {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        pointer-events: none;
+        z-index: 5;
+        text-align: center;
+        padding: 20px;
+    }
+
+    .title {
+        font-size: clamp(28px, 7vw, 72px);
+        font-weight: 800;
+        letter-spacing: 1px;
+        background: linear-gradient(90deg, #ff0066, #ff66b3, #ffcc00, #ff66b3, #ff0066);
+        background-size: 300% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        text-shadow: 0 0 40px rgba(255, 0, 102, .55);
+        opacity: 0;
+        transform: scale(.4) rotate(-8deg);
+        filter: blur(14px);
+        animation: titleIn 1.6s cubic-bezier(.18,.89,.32,1.28) 5.2s forwards,
+                   hueShift 6s linear 6.8s infinite;
+    }
+
+    @keyframes titleIn {
+        60%  { opacity: 1; transform: scale(1.12) rotate(3deg); filter: blur(0); }
+        100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+    }
+
+    @keyframes hueShift {
+        0%   { background-position: 0% 50%; }
+        100% { background-position: 300% 50%; }
+    }
+
+    .subtitle {
+        margin-top: 18px;
+        font-size: clamp(14px, 2.6vw, 24px);
+        color: #ffb3d9;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        opacity: 0;
+        animation: subIn 2s ease 7s forwards;
+        text-shadow: 0 0 18px rgba(255, 105, 180, .7);
+    }
+
+    @keyframes subIn {
+        from { opacity: 0; transform: translateY(20px); letter-spacing: 12px; }
+        to   { opacity: 1; transform: translateY(0);    letter-spacing: 3px; }
+    }
+
+    /* ===== КНОПКА ЗВУКА ===== */
+    #soundBtn {
+        position: fixed;
+        bottom: 22px;
+        right: 22px;
+        z-index: 20;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: 1px solid rgba(255,255,255,.25);
+        background: rgba(255, 0, 102, .18);
+        backdrop-filter: blur(6px);
+        color: #fff;
+        font-size: 24px;
+        cursor: pointer;
+        transition: .3s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    #soundBtn:hover { background: rgba(255, 0, 102, .4); transform: scale(1.1); }
+
+    /* ===== ВСПЫШКА ===== */
+    .flash {
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        opacity: 0;
+        pointer-events: none;
+        z-index: 10;
+        animation: flash 0.6s ease-out 4.6s forwards;
+    }
+    @keyframes flash {
+        0%   { opacity: 0; }
+        20%  { opacity: .85; }
+        100% { opacity: 0; }
+    }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="stage">
+    <div class="title">Я люблю тебя, Настя</div>
+    <div class="subtitle">С 1 января ✨</div>
+</div>
+
+<div class="flash"></div>
+<button id="soundBtn" title="Включить звук">🔇</button>
+
+<script>
+/* =========================================================
+   💖  РОМАНТИЧЕСКАЯ ОТКРЫТКА — ЧИСТЫЙ JS
+   ========================================================= */
+
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+let W, H, DPR;
+function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width  = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* ---------------------------------------------------------
+   1. ФОН: мерцающие звёзды
+--------------------------------------------------------- */
+const stars = Array.from({ length: 140 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.6 + 0.3,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.4 + Math.random() * 1.6
+}));
+
+function drawStars(t) {
+    for (const s of stars) {
+        const a = 0.25 + 0.75 * Math.abs(Math.sin(t * 0.001 * s.speed + s.phase));
+        ctx.beginPath();
+        ctx.arc(s.x % W, s.y % H, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${a * 0.9})`;
+        ctx.fill();
+    }
+}
+
+/* ---------------------------------------------------------
+   2. СЕРДЕЧКО: параметрическое уравнение
+--------------------------------------------------------- */
+function heartPoint(t, scale, cx, cy) {
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+    return { x: cx + x * scale, y: cy - y * scale };
+}
+
+function buildHeart(scale, cx, cy, steps) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * Math.PI * 2;
+        pts.push(heartPoint(t, scale, cx, cy));
+    }
+    return pts;
+}
+
+/* ---------------------------------------------------------
+   3. РИСОВАНИЕ СЕРДЕЧКА (по точкам, с "пером")
+--------------------------------------------------------- */
+const HEART_DRAW_MS = 4200;   // длительность прорисовки
+const HEART_START   = 600;    // старт через 0.6 сек
+let heartPath = null;
+let heartScale = 1;
+
+function makeHeartPath() {
+    const scale = Math.min(W, H) / 34;   // адаптивный размер
+    const cx = W / 2;
+    const cy = H / 2 - Math.min(W, H) * 0.04;
+    heartScale = scale;
+    heartPath = buildHeart(scale, cx, cy, 320);
+}
+makeHeartPath();
+
+function drawHeartProgress(now) {
+    if (!heartPath) return;
+
+    const elapsed = now - HEART_START;
+    if (elapsed < 0) return;
+
+    const progress = Math.min(elapsed / HEART_DRAW_MS, 1);
+    const total = heartPath.length;
+    const upTo = Math.floor(progress * total);
+
+    // градиентная обводка
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0,   '#ff0066');
+    grad.addColorStop(.5,  '#ff66b3');
+    grad.addColorStop(1,   '#ffcc00');
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap  = 'round';
+
+    // мягкое свечение (несколько проходов)
+    for (let pass = 0; pass < 3; pass++) {
+        ctx.beginPath();
+        for (let i = 0; i <= upTo; i++) {
+            const p = heartPath[i];
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else         ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = grad;
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur   = 30 - pass * 10;
+        ctx.shadowColor  = '#ff0066';
+        ctx.lineWidth    = 6 - pass * 2;
+        ctx.stroke();
+    }
+
+    // светящееся "перо"
+    if (progress < 1) {
+        const p = heartPath[upTo];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = '#ff3388';
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // после прорисовки — плавная заливка + пульсация
+    if (progress >= 1 && !filled) {
+        filled = true;
+        fillStart = now;
+    }
+}
+let filled = false;
+let fillStart = 0;
+
+function drawHeartFill(now) {
+    if (!filled || !heartPath) return;
+
+    const p = Math.min((now - fillStart) / 1500, 1);
+    const pulse = 1 + Math.sin(now * 0.004) * 0.02 * p;
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2 - Math.min(W, H) * 0.04);
+    ctx.scale(pulse, pulse);
+    ctx.translate(-W / 2, -(H / 2 - Math.min(W, H) * 0.04));
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0,   'rgba(255, 0, 102, ' + (0.28 * p) + ')');
+    grad.addColorStop(.5,  'rgba(255, 102, 179, ' + (0.28 * p) + ')');
+    grad.addColorStop(1,   'rgba(255, 204, 0, ' + (0.22 * p) + ')');
+
+    ctx.beginPath();
+    heartPath.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else         ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.shadowBlur = 60;
+    ctx.shadowColor = '#ff0066';
+    ctx.fill();
+    ctx.restore();
+}
+
+/* ---------------------------------------------------------
+   4. ЧАСТИЦЫ: сердечки, искры, лепестки
+--------------------------------------------------------- */
+const particles = [];
+const HEART_EMOJIS = ['💖','💕','❤️','💗','💘','💞','💓'];
+
+function spawnHeartBurst(x, y, count = 24) {
+    for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1 + Math.random() * 5;
+        particles.push({
+            type: 'emoji',
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 1.5,
+            size: 14 + Math.random() * 16,
+            life: 0,
+            maxLife: 90 + Math.random() * 60,
+            emoji: HEART_EMOJIS[(Math.random() * HEART_EMOJIS.length) | 0],
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - .5) * .15
+        });
+    }
+}
+
+function spawnSpark(x, y) {
+    particles.push({
+        type: 'spark',
+        x, y,
+        vx: (Math.random() - .5) * 1.2,
+        vy: -0.3 - Math.random() * 0.8,
+        size: 1 + Math.random() * 2,
+        life: 0,
+        maxLife: 60 + Math.random() * 50,
+        color: `hsl(${320 + Math.random() * 60}, 100%, ${60 + Math.random() * 25}%)`
+    });
+}
+
+function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life++;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.type === 'emoji') {
+            p.vy += 0.08;           // гравитация
+            p.vx *= 0.99;
+            p.rot += p.rotSpeed;
+        } else {
+            p.vy += 0.015;
+            p.vx *= 0.97;
+        }
+
+        if (p.life >= p.maxLife) particles.splice(i, 1);
+    }
+}
+
+function drawParticles() {
+    for (const p of particles) {
+        const a = 1 - p.life / p.maxLife;
+        ctx.save();
+        ctx.globalAlpha = a;
+
+        if (p.type === 'emoji') {
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.font = p.size + 'px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(p.emoji, 0, 0);
+        } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = p.color;
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+/* ---------------------------------------------------------
+   5. "ДОЖДЬ" СЕРДЕЧЕК ПОСЛЕ ФИНАЛА
+--------------------------------------------------------- */
+let rainActive = false;
+let lastRain = 0;
+
+function startRain() {
+    rainActive = true;
+}
+
+function drawRain(now) {
+    if (!rainActive) return;
+    if (now - lastRain < 180) return;
+    lastRain = now;
+
+    const fromTop = Math.random() < 0.55;
+    const x = Math.random() * W;
+    const y = fromTop ? -30 : H + 30;
+
+    particles.push({
+        type: 'emoji',
+        x, y,
+        vx: (Math.random() - .5) * 1.2,
+        vy: fromTop ? (1.2 + Math.random() * 2) : -(1.2 + Math.random() * 2),
+        size: 16 + Math.random() * 22,
+        life: 0,
+        maxLife: 260,
+        emoji: HEART_EMOJIS[(Math.random() * HEART_EMOJIS.length) | 0],
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - .5) * .08
+    });
+}
+
+/* ---------------------------------------------------------
+   6. КУРСОР: светящееся сердечко
+--------------------------------------------------------- */
+let mouseX = -999, mouseY = -999;
+let cursorTrail = [];
+
+window.addEventListener('mousemove', e => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    cursorTrail.push({ x: mouseX, y: mouseY, life: 0 });
+    if (cursorTrail.length > 25) cursorTrail.shift();
+});
+
+window.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    mouseX = t.clientX;
+    mouseY = t.clientY;
+    cursorTrail.push({ x: mouseX, y: mouseY, life: 0 });
+    if (cursorTrail.length > 25) cursorTrail.shift();
+}, { passive: true });
+
+function drawCursor() {
+    // шлейф
+    for (let i = 0; i < cursorTrail.length; i++) {
+        const p = cursorTrail[i];
+        p.life++;
+        const a = (i / cursorTrail.length) * 0.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3 + (i / cursorTrail.length) * 6, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 80, 160, ${a})`;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#ff0066';
+        ctx.fill();
+    }
+    // сам курсор
+    if (mouseX > -100) {
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.shadowBlur = 25;
+        ctx.shadowColor = '#ff3399';
+        ctx.fill();
+    }
+}
+
+/* ---------------------------------------------------------
+   7. ГЛАВНЫЙ ЦИКЛ
+--------------------------------------------------------- */
+let rainStarted = false;
+
+function loop(now) {
+    // полупрозрачный "шлейф" для мягкости
+    ctx.fillStyle = 'rgba(5, 0, 12, 0.22)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.shadowBlur = 0;
+
+    drawStars(now);
+    drawHeartFill(now);
+    drawHeartProgress(now);
+    updateParticles();
+    drawParticles();
+    drawRain(now);
+    drawCursor();
+
+    // триггеры
+    if (!rainStarted && filled && now - fillStart > 500) {
+        rainStarted = true;
+        startRain();
+        // всплеск сердечек в центре
+        spawnHeartBurst(W / 2, H / 2, 40);
+    }
+    if (rainActive && now % 1200 < 20) {
+        spawnSpark(Math.random() * W, H * (0.4 + Math.random() * 0.6));
+    }
+
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------------------------------------------------------
+   8. ЗВУК (простой синтезатор, без файлов)
+--------------------------------------------------------- */
+let audioCtx = null;
+let soundOn = false;
+const soundBtn = document.getElementById('soundBtn');
+
+function playChime() {
+    if (!audioCtx || !soundOn) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5]; // C E G C
+    notes.forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0, audioCtx.currentTime + i * 0.18);
+        g.gain.linearRampToValueAtTime(0.12, audioCtx.currentTime + i * 0.18 + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.18 + 1.2);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + i * 0.18);
+        o.stop(audioCtx.currentTime + i * 0.18 + 1.3);
+    });
+}
+
+soundBtn.addEventListener('click', () => {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    if (soundOn) {
+        audioCtx.resume();
+        playChime();
+    }
+});
+</script>
+</body>
+</html>
